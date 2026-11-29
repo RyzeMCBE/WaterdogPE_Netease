@@ -146,9 +146,8 @@ public class LoginUpstreamHandler implements BedrockPacketHandler {
             return PacketSignal.HANDLED;
         }
 
-        int rakVersion = this.session.getPeer().getRakVersion();
         boolean neteaseSupport = this.proxy.getConfiguration().isNeteaseClientSupport();
-        boolean isNetEaseClient = rakVersion == 8;
+        boolean isNetEaseClient = this.session.getPeer().getTransportProfile().isNetEase();
 
         // Detect NetEase client by RakNet version 8
         if (isNetEaseClient) {

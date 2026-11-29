@@ -31,6 +31,11 @@ public record TransportProfile(int codecVersion, boolean supportsEncryption) {
      */
     public static final TransportProfile NETHERNET = new TransportProfile(11, false);
 
+    /** NetEase clients use RakNet v8; NetherNet uses the standard Bedrock codec. */
+    public boolean isNetEase() {
+        return supportsEncryption && codecVersion == 8;
+    }
+
     public static TransportProfile raknet(int protocolVersion) {
         return new TransportProfile(protocolVersion, true);
     }
