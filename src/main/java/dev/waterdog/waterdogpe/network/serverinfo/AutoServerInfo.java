@@ -17,6 +17,8 @@ package dev.waterdog.waterdogpe.network.serverinfo;
 
 import dev.waterdog.waterdogpe.network.connection.client.ClientConnection;
 import dev.waterdog.waterdogpe.network.nethernet.NetherNetProperties;
+import dev.waterdog.waterdogpe.network.protocol.ProtocolVersion;
+import dev.waterdog.waterdogpe.network.connection.TransportProfile;
 import org.cloudburstmc.netty.channel.nethernet.signaling.HttpSignalingSettings;
 import org.cloudburstmc.netty.channel.nethernet.signaling.NetherNetHTTPClientSignaling;
 import dev.waterdog.waterdogpe.player.ProxiedPlayer;
@@ -32,7 +34,9 @@ import java.util.function.BiFunction;
 /**
  * A downstream server whose transport is discovered rather than configured.
  * <p>
- * NetherNet is tried first and RakNet is the fallback. The outcome is remembered so that every
+ * Legacy and NetEase sessions require RakNet and bypass transport discovery and its cache.
+ * For compatible standard Bedrock sessions, NetherNet is tried first and RakNet is the fallback.
+ * The outcome is remembered so that every
  * join does not pay for a probe, but never permanently: the memory expires on a timer, and a failure on the remembered
  * transport immediately retries the other one and adopts it. A server restarting into a different
  * transport is therefore picked up on the next join rather than staying wrong until the proxy
@@ -64,6 +68,13 @@ public class AutoServerInfo extends ServerInfo {
 
     @Override
     public Future<ClientConnection> createConnection(ProxiedPlayer player) {
+        // Do not let a modern player's cached transport affect a legacy or NetEase join.
+        if (!canUseNetherNet(player.getProtocol(), player.isNetEaseClient())) {
+            log.debug("[{}] Using RakNet for protocol {} (NetEase: {})", this.getServerName(),
+                    player.getProtocol().getProtocol(), player.isNetEaseClient());
+            return BedrockServerInfo.connect(player, this);
+        }
+
         EventLoop eventLoop = player.getProxy().getWorkerEventLoopGroup().next();
         Promise<ClientConnection> promise = eventLoop.newPromise();
 
@@ -80,6 +91,18 @@ public class AutoServerInfo extends ServerInfo {
                     this.attempt(player, promise, choice, true);
                 }, eventLoop);
         return promise;
+    }
+
+    /**
+     * NetherNet uses the standard RakNet 11 codec profile. Require the modern
+     * prefixed-compression protocol as well, since downstreams such as Nukkit-MOT
+     * only use that format from 1.20.60 onwards. NetEase has its own RakNet framing
+     * and compression rules and must never fall back to NetherNet.
+     */
+    static boolean canUseNetherNet(ProtocolVersion protocol, boolean netEase) {
+        return !netEase
+                && protocol.isAfterOrEqual(ProtocolVersion.MINECRAFT_PE_1_20_60)
+                && protocol.getRaknetVersion() == TransportProfile.NETHERNET.codecVersion();
     }
 
     private void attempt(ProxiedPlayer player, Promise<ClientConnection> promise, Transport transport, boolean mayRetry) {
