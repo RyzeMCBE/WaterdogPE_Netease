@@ -166,7 +166,12 @@ public class HandshakeUtils {
             xboxAuth = false;
         }
         String displayName;
-        if (ProxyServer.getInstance().getConfiguration().isReplaceUsernameSpaces()) {
+        if (dev.waterdog.waterdogpe.utils.ExactNameIdentity.enabled()) {
+            displayName = identityData.displayName;
+            if (!dev.waterdog.waterdogpe.utils.ExactNameIdentity.valid(displayName)) {
+                throw new IllegalArgumentException("Invalid exact account name");
+            }
+        } else if (ProxyServer.getInstance().getConfiguration().isReplaceUsernameSpaces()) {
             displayName = identityData.displayName
                     .replaceAll(" ", "_");
         } else {

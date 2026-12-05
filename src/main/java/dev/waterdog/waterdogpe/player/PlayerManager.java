@@ -32,6 +32,7 @@ public class PlayerManager {
     private final ProxyServer proxy;
 
     private final Map<UUID, ProxiedPlayer> players = new ConcurrentHashMap<>();
+    private final Map<String, ProxiedPlayer> exactPlayers = new ConcurrentHashMap<>();
 
     public PlayerManager(ProxyServer proxy) {
         this.proxy = proxy;
@@ -39,6 +40,21 @@ public class PlayerManager {
 
     public boolean registerPlayer(ProxiedPlayer player) {
         if (player == null) {
+            return false;
+        }
+
+        if (dev.waterdog.waterdogpe.utils.ExactNameIdentity.enabled()) {
+            synchronized (this) {
+                if (dev.waterdog.waterdogpe.utils.ExactNameIdentity.valid(player.getName())
+                        && dev.waterdog.waterdogpe.utils.ExactNameIdentity.transportId(player.getName()).equals(player.getUniqueId())
+                        && !exactPlayers.containsKey(player.getName()) && !players.containsKey(player.getUniqueId())) {
+                    exactPlayers.put(player.getName(), player);
+                    players.put(player.getUniqueId(), player);
+                    return true;
+                }
+            }
+            // Never disconnect or replace the existing account on a duplicate login.
+            player.disconnect("disconnectionScreen.loggedinOtherLocation");
             return false;
         }
 
@@ -64,7 +80,12 @@ public class PlayerManager {
 
     public void removePlayer(ProxiedPlayer player) {
         if (player != null) {
-            this.players.remove(player.getUniqueId(), player);
+            synchronized (this) {
+                this.players.remove(player.getUniqueId(), player);
+                if (dev.waterdog.waterdogpe.utils.ExactNameIdentity.enabled()) {
+                    this.exactPlayers.remove(player.getName(), player);
+                }
+            }
         }
     }
 
@@ -77,6 +98,9 @@ public class PlayerManager {
             return null;
         }
 
+        if (dev.waterdog.waterdogpe.utils.ExactNameIdentity.enabled()) {
+            return exactPlayers.get(playerName);
+        }
         for (ProxiedPlayer player : this.players.values()) {
             if (!player.getName().toLowerCase().startsWith(playerName.toLowerCase())) {
                 continue;

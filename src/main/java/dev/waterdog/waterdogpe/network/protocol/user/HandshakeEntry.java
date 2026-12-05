@@ -72,8 +72,17 @@ public class HandshakeEntry {
         proxy.getEventManager().callEvent(event);
 
         LoginData.LoginDataBuilder builder = LoginData.builder();
-        builder.displayName(event.getDisplayName());
-        builder.uuid(event.getUuid());
+        if (dev.waterdog.waterdogpe.utils.ExactNameIdentity.enabled()) {
+            if (!this.displayName.equals(event.getDisplayName())) {
+                throw new IllegalArgumentException("Plugins may not rewrite exact account names");
+            }
+            builder.displayName(this.displayName);
+            // UUID is a deterministic protocol/API adapter, not an authentication credential.
+            builder.uuid(dev.waterdog.waterdogpe.utils.ExactNameIdentity.transportId(this.displayName));
+        } else {
+            builder.displayName(event.getDisplayName());
+            builder.uuid(event.getUuid());
+        }
         builder.xuid(event.getXuid());
         builder.minecraftId(this.minecraftId);
         builder.xboxAuthed(this.xboxAuthed);
