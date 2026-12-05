@@ -82,6 +82,14 @@ public class LoginData {
     private final boolean shouldSendCertificateChain;
 
     /**
+     * Candidate persistent account ID, using the final server-visible name.
+     * Never substitutes for the original login-chain UUID or authentication.
+     */
+    public UUID getUnifiedAccountUuid(String normalizedUsername) {
+        return dev.waterdog.waterdogpe.utils.UnifiedNameIdentity.uuid(normalizedUsername);
+    }
+
+    /**
      * The credentials as the client sent them. Kept so they can be forwarded verbatim to a
      * downstream that authenticates players itself, which is only possible where the transport
      * carries no Bedrock encryption.

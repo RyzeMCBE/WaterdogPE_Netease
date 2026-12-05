@@ -287,6 +287,7 @@ public class LoginUpstreamHandler implements BedrockPacketHandler {
             this.player = loginEvent.getBaseClass().getConstructor(ProxyServer.class, BedrockServerSession.class, CompressionType.class, LoginData.class)
                     .newInstance(this.proxy, this.session, this.compression, loginData);
             if (!this.proxy.getPlayerManager().registerPlayer(this.player)) {
+                this.session.disconnect("Account already connected or invalid identity");
                 return PacketSignal.HANDLED;
             }
 

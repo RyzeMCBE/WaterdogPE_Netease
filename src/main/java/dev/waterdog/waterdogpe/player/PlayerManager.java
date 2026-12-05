@@ -32,16 +32,28 @@ public class PlayerManager {
     private final ProxyServer proxy;
 
     private final Map<UUID, ProxiedPlayer> players = new ConcurrentHashMap<>();
+    private final Map<UUID, ProxiedPlayer> nameReservations = new ConcurrentHashMap<>();
+    private static final boolean UNIFIED = Boolean.getBoolean("ryze.unified-name-identity");
 
     public PlayerManager(ProxyServer proxy) {
         this.proxy = proxy;
     }
 
-    public boolean registerPlayer(ProxiedPlayer player) {
+    public synchronized boolean registerPlayer(ProxiedPlayer player) {
         if (player == null) {
             return false;
         }
 
+        if (UNIFIED) {
+            UUID key;
+            try { key = dev.waterdog.waterdogpe.utils.UnifiedNameIdentity.uuid(player.getName()); }
+            catch (IllegalStateException invalid) { return false; }
+            if (this.nameReservations.containsKey(key) || this.players.containsKey(player.getUniqueId()))
+                return false;
+            this.nameReservations.put(key, player);
+            this.players.put(player.getUniqueId(), player);
+            return true;
+        }
         ProxiedPlayer previousSession = this.players.remove(player.getUniqueId());
         if (previousSession != null && previousSession.getConnection().isConnected()) {
             previousSession.disconnect("disconnectionScreen.loggedinOtherLocation");
@@ -51,6 +63,9 @@ public class PlayerManager {
     }
 
     public void subscribePermissions(ProxiedPlayer player) {
+        // A name reservation is not proof of ownership. Until a trusted forwarding
+        // protocol is implemented, unified mode never grants proxy permissions.
+        if (UNIFIED) return;
         this.proxy.getConfiguration().getDefaultPermissions().forEach(perm -> player.addPermission(new Permission(perm, true)));
         List<String> permissions = this.proxy.getConfiguration().getPlayerPermissions().get(player.getName());
         if (permissions == null) {
@@ -62,8 +77,12 @@ public class PlayerManager {
         }
     }
 
-    public void removePlayer(ProxiedPlayer player) {
+    public synchronized void removePlayer(ProxiedPlayer player) {
         if (player != null) {
+            if (UNIFIED) {
+                try { nameReservations.remove(dev.waterdog.waterdogpe.utils.UnifiedNameIdentity.uuid(player.getName()), player); }
+                catch (IllegalStateException invalid) { /* nothing was reserved */ }
+            }
             this.players.remove(player.getUniqueId(), player);
         }
     }
